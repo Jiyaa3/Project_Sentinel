@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>SYSTEM ALERT</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Oxanium:wght@700;800&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #000;
+      color: #fff;
+      font-family: 'JetBrains Mono', monospace;
+      overflow: hidden;
+      width: 100vw; height: 100vh;
+      cursor: none;
+    }
+
+    /* ══════════════════════════════════════
+       STAGE 1 — POPUP
+    ══════════════════════════════════════ */
+    #stage-popup {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,0.85);
+      backdrop-filter: blur(4px);
+    }
+    .popup-box {
+      background: #0a0a0a;
+      border: 2px solid #ff0000;
+      border-radius: 8px;
+      padding: 40px 48px;
+      max-width: 560px;
+      text-align: center;
+      box-shadow: 0 0 60px rgba(255,0,0,0.4), 0 0 120px rgba(255,0,0,0.15);
+      animation: popup-in 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    @keyframes popup-in {
+      from { transform: scale(0.5) translateY(-60px); opacity: 0; }
+      to   { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .popup-icon { font-size: 64px; margin-bottom: 16px; animation: icon-pulse 1s ease-in-out infinite; }
+    @keyframes icon-pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.1)} }
+    .popup-title {
+      font-family: 'Oxanium', sans-serif;
+      font-size: 28px; font-weight: 800;
+      color: #ff2020; margin-bottom: 10px;
+      text-shadow: 0 0 20px rgba(255,0,0,0.8);
+      letter-spacing: 2px;
+    }
+    .popup-sub {
+      font-size: 16px; color: #aaa; margin-bottom: 8px; line-height: 1.6;
+    }
+    .popup-attack {
+      font-size: 15px; color: #ff6060;
+      background: rgba(255,0,0,0.1);
+      border: 1px solid rgba(255,0,0,0.3);
+      border-radius: 4px; padding: 8px 16px;
+      margin: 14px 0 24px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .popup-btn {
+      background: #ff0000;
+      color: #fff;
+      border: none;
+      padding: 14px 40px;
+      font-family: 'Oxanium', sans-serif;
+      font-size: 16px; font-weight: 800;
+      letter-spacing: 2px; text-transform: uppercase;
+      border-radius: 4px; cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 0 20px rgba(255,0,0,0.4);
+    }
+    .popup-btn:hover { background: #cc0000; box-shadow: 0 0 30px rgba(255,0,0,0.6); }
+    .popup-timer {
+      font-size: 13px; color: #555; margin-top: 14px;
+    }
+
+    /* ══════════════════════════════════════
+       STAGE 2 — RED SKULL FLASH
+    ══════════════════════════════════════ */
+    #stage-skull {
+      display: none; position: fixed; inset: 0; z-index: 90;
+      background: #000;
+      align-items: center; justify-content: center; flex-direction: column;
+    }
+    .skull-bg {
+      position: absolute; inset: 0;
+      animation: skull-flash 0.3s ease-in-out infinite;
+    }
+    @keyframes skull-flash {
+      0%,100% { background: #000; }
+      50%      { background: #1a0000; }
+    }
+    .skull-emoji {
+      font-size: 200px;
+      animation: skull-grow 0.5s ease-out, skull-shake 0.15s ease-in-out infinite;
+      position: relative; z-index: 2;
+      filter: drop-shadow(0 0 40px rgba(255,0,0,0.9));
+    }
+    @keyframes skull-grow  { from{transform:scale(0.1)}to{transform:scale(1)} }
+    @keyframes skull-shake {
+      0%,100%{transform:translateX(0) scale(1)}
+      25%    {transform:translateX(-8px) scale(1.02)}
+      75%    {transform:translateX(8px)  scale(0.98)}
+    }
+    .skull-text {
+      font-family: 'Oxanium', sans-serif;
+      font-size: 42px; font-weight: 800;
+      color: #ff0000; letter-spacing: 6px;
+      text-transform: uppercase;
+      text-shadow: 0 0 30px rgba(255,0,0,1), 0 0 60px rgba(255,0,0,0.5);
+      position: relative; z-index: 2; margin-top: 20px;
+      animation: text-flicker 0.1s infinite;
+    }
+    @keyframes text-flicker {
+      0%,100%{opacity:1}
+      92%    {opacity:0.9}
+      94%    {opacity:0.3}
+      96%    {opacity:1}
+    }
+    .skull-sub {
+      font-size: 18px; color: #880000; margin-top: 12px;
+      position: relative; z-index: 2;
+      animation: text-flicker 0.15s infinite;
+    }
+    /* Red scan lines */
+    #stage-skull::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(255,0,0,0.04) 3px,rgba(255,0,0,0.04) 4px);
+      pointer-events: none;
+    }
+
+    /* ══════════════════════════════════════
+       STAGE 3 — VIRUS SPREADING
+    ══════════════════════════════════════ */
+    #stage-virus {
+      display: none; position: fixed; inset: 0; z-index: 80;
+      background: #000;
+      overflow: hidden;
+    }
+    #virus-canvas { position: absolute; inset: 0; }
+    .virus-overlay {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    .virus-title {
+      font-family: 'Oxanium', sans-serif;
+      font-size: 36px; font-weight: 800;
+      color: #00ff41; letter-spacing: 4px;
+      text-shadow: 0 0 20px rgba(0,255,65,0.8);
+      margin-bottom: 16px;
+      animation: text-flicker 0.1s infinite;
+    }
+    .virus-log {
+      font-size: 15px; color: #00cc33; line-height: 2;
+      text-align: left; width: 480px;
+      max-height: 300px; overflow: hidden;
+    }
+    .virus-log-line { opacity: 0; animation: fade-in 0.3s forwards; }
+    @keyframes fade-in { to { opacity: 1; } }
+    .virus-progress {
+      width: 480px; margin-top: 20px;
+      background: #001a00; border: 1px solid #00ff41;
+      border-radius: 3px; height: 8px; overflow: hidden;
+    }
+    .virus-progress-fill {
+      height: 100%; background: #00ff41;
+      box-shadow: 0 0 10px #00ff41;
+      width: 0%; transition: width 0.3s;
+    }
+    .virus-pct { font-size: 16px; color: #00ff41; margin-top: 8px; }
+
+    /* ══════════════════════════════════════
+       STAGE 4A — LINUX SHUTDOWN
+    ══════════════════════════════════════ */
+    #stage-shutdown {
+      display: none; position: fixed; inset: 0; z-index: 70;
+      background: #000; font-family: 'JetBrains Mono', monospace;
+      padding: 40px; overflow: hidden;
+    }
+    .shutdown-line {
+      font-size: 16px; color: #ccc; line-height: 1.9;
+      opacity: 0; animation: fade-in 0.2s forwards;
+    }
+    .shutdown-line.ok   { color: #00ff41; }
+    .shutdown-line.fail { color: #ff4444; }
+    .shutdown-line.warn { color: #ffcc00; }
+    .shutdown-line.dim  { color: #555; }
+    .shutdown-line.bold { color: #fff; font-weight: 700; font-size: 18px; }
+    .shutdown-final {
+      display: none; position: fixed; inset: 0;
+      background: #000;
+      align-items: center; justify-content: center;
+    }
+    .shutdown-final-text {
+      font-family: 'Oxanium', sans-serif;
+      font-size: 52px; font-weight: 800;
+      color: #333; letter-spacing: 8px;
+    }
+
+    /* ══════════════════════════════════════
+       STAGE 4B — WINDOWS BSOD
+    ══════════════════════════════════════ */
+    #stage-bsod {
+      display: none; position: fixed; inset: 0; z-index: 70;
+      background: #0078D4;
+      align-items: center; justify-content: center;
+      flex-direction: column; padding: 60px;
+    }
+    .bsod-emoji { font-size: 100px; margin-bottom: 30px; }
+    .bsod-title {
+      font-family: 'Oxanium', sans-serif;
+      font-size: 42px; font-weight: 800;
+      color: #fff; margin-bottom: 24px;
+    }
+    .bsod-msg {
+      font-size: 18px; color: rgba(255,255,255,0.85);
+      max-width: 600px; line-height: 1.8; margin-bottom: 32px;
+    }
+    .bsod-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px; color: rgba(255,255,255,0.6);
+      margin-bottom: 8px;
+    }
+    .bsod-progress {
+      width: 300px; background: rgba(255,255,255,0.2);
+      border-radius: 3px; height: 6px; margin-top: 24px; overflow: hidden;
+    }
+    .bsod-progress-fill {
+      height: 100%; background: #fff; width: 0%;
+      transition: width 0.5s;
+    }
+    .bsod-pct { font-size: 16px; color: rgba(255,255,255,0.7); margin-top: 12px; }
+
+    /* Restart button (shown at end) */
+    #restart-btn {
+      display: none; position: fixed; bottom: 40px; right: 40px;
+      background: rgba(0,200,83,0.1); border: 1px solid rgba(0,200,83,0.4);
+      color: #00c853; font-family: 'Oxanium', sans-serif;
+      font-size: 15px; font-weight: 700; letter-spacing: 2px;
+      padding: 12px 28px; border-radius: 4px; cursor: pointer;
+      text-transform: uppercase; z-index: 999;
+      transition: all 0.2s;
+    }
+    #restart-btn:hover { background: rgba(0,200,83,0.2); }
+
+    /* Glitch effect */
+    @keyframes glitch {
+      0%   { clip-path: inset(20% 0 60% 0); transform: translate(-4px,0); }
+      20%  { clip-path: inset(50% 0 30% 0); transform: translate(4px,0); }
+      40%  { clip-path: inset(10% 0 80% 0); transform: translate(0,0); }
+      60%  { clip-path: inset(70% 0 10% 0); transform: translate(-2px,0); }
+      80%  { clip-path: inset(40% 0 40% 0); transform: translate(2px,0); }
+      100% { clip-path: inset(0); transform: translate(0,0); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══ STAGE 1: POPUP ════════════════════════════════════════ -->
+<div id="stage-popup">
+  <div class="popup-box">
+    <div class="popup-icon">⚠️</div>
+    <div class="popup-title">SYSTEM COMPROMISED</div>
+    <div class="popup-sub">A remote attacker has gained access to this machine.</div>
+    <div class="popup-attack" id="popup-attack-label">ATTACK: UNKNOWN</div>
+    <div class="popup-sub" style="font-size:15px;color:#666;">
+      Sentinel Attack Simulation — Educational Demo Only
+    </div>
+    <br/>
+    <button class="popup-btn" onclick="nextStage(2)">OK — I UNDERSTAND</button>
+    <div class="popup-timer" id="popup-timer">Auto-continuing in <span id="popup-countdown">8</span>s…</div>
+  </div>
+</div>
+
+<!-- ═══ STAGE 2: SKULL ════════════════════════════════════════ -->
+<div id="stage-skull" style="display:none;align-items:center;justify-content:center;flex-direction:column;">
+  <div class="skull-bg"></div>
+  <div class="skull-emoji">💀</div>
+  <div class="skull-text">YOU HAVE BEEN HACKED</div>
+  <div class="skull-sub" id="skull-attack-name">ATTACK IN PROGRESS</div>
+</div>
+
+<!-- ═══ STAGE 3: VIRUS ════════════════════════════════════════ -->
+<div id="stage-virus" style="display:none;">
+  <canvas id="virus-canvas"></canvas>
+  <div class="virus-overlay">
+    <div class="virus-title">⚠ MALWARE SPREADING</div>
+    <div class="virus-log" id="virus-log"></div>
+    <div class="virus-progress"><div class="virus-progress-fill" id="virus-fill"></div></div>
+    <div class="virus-pct" id="virus-pct">0%</div>
+  </div>
+</div>
+
+<!-- ═══ STAGE 4A: LINUX SHUTDOWN ═════════════════════════════ -->
+<div id="stage-shutdown" style="display:none;">
+  <div id="shutdown-lines"></div>
+  <div class="shutdown-final" id="shutdown-final" style="display:none;align-items:center;justify-content:center;">
+    <div class="shutdown-final-text">_</div>
+  </div>
+</div>
+
+<!-- ═══ STAGE 4B: BSOD ═══════════════════════════════════════ -->
+<div id="stage-bsod" style="display:none;align-items:center;justify-content:center;flex-direction:column;">
+  <div class="bsod-emoji">😢</div>
+  <div class="bsod-title">Your PC ran into a problem</div>
+  <div class="bsod-msg">
+    SENTINEL_MALWARE_SIMULATION error. A malicious process has been detected
+    and your system has been halted to prevent further damage.
+  </div>
+  <div class="bsod-code">Stop code: SENTINEL_ATTACK_DEMO</div>
+  <div class="bsod-code" id="bsod-attack-code">Attack: UNKNOWN</div>
+  <div class="bsod-progress"><div class="bsod-progress-fill" id="bsod-fill"></div></div>
+  <div class="bsod-pct" id="bsod-pct">0% complete</div>
+</div>
+
+<!-- Restart button shown at end -->
+<button id="restart-btn" onclick="location.reload()">↺ Reset Demo</button>
+
+<script>
+  // ── Get attack type from URL ──────────────────────────────
+  const params   = new URLSearchParams(window.location.search);
+  const attack   = params.get('attack') || 'malware_attack';
+  const osType   = params.get('os') || 'linux'; // 'linux' or 'windows'
+  const LABELS   = {
+    cron_add:       'CRON BACKDOOR INJECTION',
+    bashrc_add:     'BASHRC PERSISTENCE',
+    drop_file:      'MALWARE FILE DROP',
+    reverse_shell:  'REVERSE SHELL DEPLOYMENT',
+    full_attack:    'FULL SYSTEM COMPROMISE',
+  };
+  const label = LABELS[attack] || attack.toUpperCase().replace(/_/g,' ');
+
+  document.getElementById('popup-attack-label').textContent = `ATTACK: ${label}`;
+  document.getElementById('skull-attack-name').textContent  = label;
+  if(document.getElementById('bsod-attack-code'))
+    document.getElementById('bsod-attack-code').textContent = `Attack: ${label}`;
+
+  // ── Popup countdown ───────────────────────────────────────
+  let countdown = 8;
+  const cEl = document.getElementById('popup-countdown');
+  const cdInterval = setInterval(()=>{
+    countdown--;
+    cEl.textContent = countdown;
+    if(countdown <= 0){ clearInterval(cdInterval); nextStage(2); }
+  }, 1000);
+
+  // ── Stage controller ──────────────────────────────────────
+  function hide(id){ const el=document.getElementById(id); el.style.display='none'; }
+  function show(id, flex){ const el=document.getElementById(id); el.style.display=flex?'flex':'block'; }
+
+  window.nextStage = function(stage){
+    clearInterval(cdInterval);
+    hide('stage-popup');
+    if(stage === 2) startSkull();
+    else if(stage === 3) startVirus();
+    else if(stage === 4) osType==='windows' ? startBSOD() : startShutdown();
+  };
+
+  // ── Stage 2: Skull ────────────────────────────────────────
+  function startSkull(){
+    show('stage-skull', true);
+    setTimeout(()=>{ hide('stage-skull'); startVirus(); }, 3500);
+  }
+
+  // ── Stage 3: Virus matrix animation ──────────────────────
+  function startVirus(){
+    show('stage-virus');
+    const canvas = document.getElementById('virus-canvas');
+    const ctx    = canvas.getContext('2d');
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    // Matrix rain
+    const cols   = Math.floor(canvas.width / 16);
+    const drops  = Array(cols).fill(1);
+    const chars  = '01アイウエオカキクケコ☠⚠◈⊙█▓▒░⬡◦∆ΩΨΦΔ∑∏∫≡';
+
+    function drawMatrix(){
+      ctx.fillStyle = 'rgba(0,0,0,0.05)';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle = '#00ff41';
+      ctx.font = '15px JetBrains Mono';
+      drops.forEach((y,i)=>{
+        const ch = chars[Math.floor(Math.random()*chars.length)];
+        ctx.fillStyle = Math.random()>0.95 ? '#fff' : (Math.random()>0.8?'#ff0000':'#00ff41');
+        ctx.fillText(ch, i*16, y*16);
+        if(y*16 > canvas.height && Math.random() > 0.975) drops[i]=0;
+        drops[i]++;
+      });
+    }
+    const matrixInterval = setInterval(drawMatrix, 40);
+
+    // Log lines
+    const logEl    = document.getElementById('virus-log');
+    const fillEl   = document.getElementById('virus-fill');
+    const pctEl    = document.getElementById('virus-pct');
+    const LOG_LINES = [
+      '[+] Payload injected into memory',
+      '[+] Scanning filesystem…',
+      '[*] /home/user found — encrypting',
+      '[+] /etc/passwd — reading credentials',
+      '[*] /tmp/.hidden — deploying backdoor',
+      '[+] Establishing C2 connection to 0.0.0.0:4444',
+      '[*] Exfiltrating /home/user/Documents',
+      '[+] Privilege escalation — success (root)',
+      '[*] Wiping system logs…',
+      '[+] Persistence established (/etc/cron.d)',
+      '[*] Deploying secondary payload…',
+      `[+] ATTACK: ${label} — COMPLETE`,
+    ];
+    let logIdx = 0, pct = 0;
+    const logInterval = setInterval(()=>{
+      if(logIdx < LOG_LINES.length){
+        const line  = document.createElement('div');
+        line.className = 'virus-log-line';
+        line.style.animationDelay = '0s';
+        line.style.color = LOG_LINES[logIdx].includes('[+]')?'#00ff41':LOG_LINES[logIdx].includes('[!]')?'#ff4444':'#88cc88';
+        line.textContent = LOG_LINES[logIdx];
+        logEl.appendChild(line);
+        logEl.scrollTop = logEl.scrollHeight;
+        logIdx++;
+      }
+      pct = Math.min(pct + (100/LOG_LINES.length), 100);
+      fillEl.style.width = pct + '%';
+      pctEl.textContent  = Math.round(pct) + '%';
+      if(logIdx >= LOG_LINES.length){
+        clearInterval(logInterval);
+        clearInterval(matrixInterval);
+        setTimeout(()=>{ hide('stage-virus'); osType==='windows'?startBSOD():startShutdown(); }, 1500);
+      }
+    }, 600);
+  }
+
+  // ── Stage 4A: Linux shutdown ──────────────────────────────
+  function startShutdown(){
+    show('stage-shutdown');
+    const container = document.getElementById('shutdown-lines');
+    const LINES = [
+      {text:'', cls:'dim'},
+      {text:'Broadcast message from root@target (pts/0):', cls:'bold'},
+      {text:'', cls:'dim'},
+      {text:'         THE SYSTEM IS GOING DOWN FOR POWEROFF NOW!', cls:'warn'},
+      {text:'         Reason: SENTINEL ATTACK SIMULATION', cls:'warn'},
+      {text:'', cls:'dim'},
+      {text:'[  OK  ] Stopped target Graphical Interface.', cls:'ok'},
+      {text:'[  OK  ] Stopped target Multi-User System.', cls:'ok'},
+      {text:'[  OK  ] Stopped target Login Prompts.', cls:'ok'},
+      {text:'[ FAIL ] Stopping User Manager for UID 1000…', cls:'fail'},
+      {text:'[  OK  ] Removed slice User Slice of UID 1000.', cls:'ok'},
+      {text:'[  OK  ] Stopped Session 1 of User jiyapatel.', cls:'ok'},
+      {text:'[  OK  ] Stopping Login Service…', cls:'ok'},
+      {text:'[  OK  ] Stopped Login Service.', cls:'ok'},
+      {text:'[  OK  ] Stopping System Logging Service…', cls:'ok'},
+      {text:'[  OK  ] Stopped System Logging Service.', cls:'ok'},
+      {text:'[ FAIL ] Stopping Sentinel Agent on port 5001…', cls:'fail'},
+      {text:'[  OK  ] Stopping Network Time Synchronization…', cls:'ok'},
+      {text:'[  OK  ] Unmounting /boot/efi…', cls:'ok'},
+      {text:'[  OK  ] Reached target Unmount All Filesystems.', cls:'ok'},
+      {text:'[  OK  ] Reached target Shutdown.', cls:'ok'},
+      {text:'[  OK  ] Finished System Power Off.', cls:'ok'},
+      {text:'         Powering off.', cls:'bold'},
+      {text:'', cls:'dim'},
+      {text:'[ SENTINEL ] Machine compromised — shutdown triggered by attacker.', cls:'fail'},
+    ];
+    let i=0;
+    const shutInterval = setInterval(()=>{
+      if(i < LINES.length){
+        const div=document.createElement('div');
+        div.className=`shutdown-line ${LINES[i].cls}`;
+        div.style.animationDelay='0s';
+        div.textContent=LINES[i].text;
+        container.appendChild(div);
+        container.scrollTop=container.scrollHeight;
+        i++;
+      } else {
+        clearInterval(shutInterval);
+        setTimeout(()=>{
+          hide('stage-shutdown');
+          const fin=document.getElementById('shutdown-final');
+          fin.style.display='flex';
+          setTimeout(()=>{
+            document.getElementById('restart-btn').style.display='block';
+          }, 2000);
+        }, 1200);
+      }
+    }, 180);
+  }
+
+  // ── Stage 4B: Windows BSOD ───────────────────────────────
+  function startBSOD(){
+    show('stage-bsod', true);
+    const fillEl = document.getElementById('bsod-fill');
+    const pctEl  = document.getElementById('bsod-pct');
+    let pct = 0;
+    const bsodInterval = setInterval(()=>{
+      pct = Math.min(pct + 1, 100);
+      fillEl.style.width = pct + '%';
+      pctEl.textContent  = `${pct}% complete`;
+      if(pct >= 100){
+        clearInterval(bsodInterval);
+        setTimeout(()=>{
+          hide('stage-bsod');
+          const fin=document.getElementById('shutdown-final');
+          fin.style.display='flex';
+          document.querySelector('.shutdown-final-text').textContent='Restarting…';
+          setTimeout(()=>{ document.getElementById('restart-btn').style.display='block'; }, 2000);
+        }, 800);
+      }
+    }, 80);
+  }
+</script>
+</body>
+</html>

